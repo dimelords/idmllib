@@ -10,7 +10,6 @@ import (
 func kindsFor(counts map[string]int, names ...string) []ChildKind {
 	var ks []ChildKind
 	for _, n := range names {
-		n := n
 		ks = append(ks, ChildKind{Name: n, Len: counts[n], Encode: func(e *xml.Encoder, i int) error {
 			return e.EncodeElement("", xml.StartElement{Name: xml.Name{Local: n}})
 		}})
