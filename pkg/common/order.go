@@ -64,6 +64,72 @@ func EncodeChildren(e *xml.Encoder, order ChildOrder, kinds []ChildKind) error {
 	return nil
 }
 
+// EncodeChildrenInPlace is EncodeChildren for elements whose children must stay
+// grouped by kind, such as a designmap's resource references. Children beyond
+// the recorded order are written right after the last recorded child of their
+// kind instead of at the end; a kind with no recorded child is written before
+// the first recorded child of a kind listed after it. So a parent spread added
+// to a document that recorded one still comes before the spreads and stories.
+func EncodeChildrenInPlace(e *xml.Encoder, order ChildOrder, kinds []ChildKind) error {
+	rank := make(map[string]int, len(kinds))
+	for i := range kinds {
+		rank[kinds[i].Name] = i
+	}
+	last := make(map[string]int, len(kinds))
+	for p, k := range order {
+		if _, ok := rank[k]; ok {
+			last[k] = p
+		}
+	}
+	cursor := make(map[string]int, len(kinds))
+	flush := func(kd *ChildKind) error {
+		for i := cursor[kd.Name]; i < kd.Len; i++ {
+			if err := kd.Encode(e, i); err != nil {
+				return err
+			}
+		}
+		cursor[kd.Name] = kd.Len
+		return nil
+	}
+	// Kinds the order never mentions, in the order the kinds are listed.
+	var pending []int
+	for i := range kinds {
+		if _, ok := last[kinds[i].Name]; !ok {
+			pending = append(pending, i)
+		}
+	}
+	for p, k := range order {
+		r, ok := rank[k]
+		if !ok {
+			continue
+		}
+		for len(pending) > 0 && pending[0] < r {
+			if err := flush(&kinds[pending[0]]); err != nil {
+				return err
+			}
+			pending = pending[1:]
+		}
+		kd := &kinds[r]
+		if i := cursor[k]; i < kd.Len {
+			if err := kd.Encode(e, i); err != nil {
+				return err
+			}
+			cursor[k] = i + 1
+		}
+		if last[k] == p {
+			if err := flush(kd); err != nil {
+				return err
+			}
+		}
+	}
+	for i := range kinds {
+		if err := flush(&kinds[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // OptionalKind returns a ChildKind for a single optional child held behind a
 // pointer. present reports whether the child exists; encode writes it.
 func OptionalKind(name string, present bool, encode func(e *xml.Encoder) error) ChildKind {
