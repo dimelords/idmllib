@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+## [3.10.0] - 2026-12-07
+
+### Added
+- `common.EncodeChildrenInPlace` replays a recorded child order like `common.EncodeChildren`, but writes children added since reading right after the last recorded one of their kind instead of at the end
+
+### Fixed
+- Parent spreads, stories and other designmap children added to a document were written after everything the document had when it was read. A document read with one parent spread and given three more had the new `idPkg:MasterSpread` entries written after the `idPkg:Story` entries, and InDesign then read the stories that fill those parent pages' frames (folios, running heads) as empty. Added children are now written right after the last one of their kind (`common.EncodeChildrenInPlace`), so the designmap keeps InDesign's order. Spreads still use `common.EncodeChildren`, where order is stacking order
+
 ## [3.9.0] - 2026-11-25
 
 ### Added

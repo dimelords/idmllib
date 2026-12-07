@@ -116,7 +116,9 @@ func (d Document) marshalChildren(e *xml.Encoder) error {
 
 		sliceKind(kindOther, len(d.OtherElements), func(i int) any { return d.OtherElements[i] }),
 	}
-	return common.EncodeChildren(e, d.childOrder, kinds)
+	// In place, not appended: InDesign reads a story before the parent spread whose frames it fills as an
+	// empty story, so a parent spread added to a document must stay among the parent spreads.
+	return common.EncodeChildrenInPlace(e, d.childOrder, kinds)
 }
 
 // namedKind is ptrKind for children whose Go type carries no XMLName tag and

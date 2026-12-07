@@ -159,3 +159,25 @@ func TestRemoveSpreadMovesSection(t *testing.T) {
 		t.Errorf("sections %+v, want one starting on page up_u2", doc.Sections)
 	}
 }
+
+// TestAddMasterSpreadStaysBeforeSpreadsAndStories checks that parent spreads added to a document that recorded
+// fewer of them are written among the parent spreads, before the spreads and stories. InDesign reads a story that
+// comes before the parent spread whose frames it fills as an empty story.
+func TestAddMasterSpreadStaysBeforeSpreadsAndStories(t *testing.T) {
+	pkg := loadPlainIDML(t)
+	for _, self := range []string{"umsport", "umnews", "umback"} {
+		if err := pkg.AddMasterSpread(MasterSpreadPath(self), newSportMaster(t, self)); err != nil {
+			t.Fatalf("AddMasterSpread %s: %v", self, err)
+		}
+	}
+	designmap := string(mustFileData(t, reread(t, pkg, "addmasters.idml"), PathDesignmap))
+	lastMaster := strings.LastIndex(designmap, "<idPkg:MasterSpread ")
+	for _, later := range []string{"<idPkg:Spread ", "<idPkg:BackingStory ", "<idPkg:Story "} {
+		if i := strings.Index(designmap, later); i >= 0 && i < lastMaster {
+			t.Errorf("%s comes before the last idPkg:MasterSpread", later)
+		}
+	}
+	if strings.Count(designmap, "<idPkg:MasterSpread ") < 4 {
+		t.Errorf("want the original parent spread and the three added")
+	}
+}
